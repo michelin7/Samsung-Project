@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIFA Player Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #7f5af0, #2cb67d);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a1b2;
+            margin-bottom: 36px;
+            font-size: 1rem;
+        }
+
+        /* Language switcher */
+        .lang-switch {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 4px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 3px;
+        }
+
+        .lang-btn {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: #94a1b2;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .lang-btn.active {
+            background: rgba(127, 90, 240, 0.3);
+            color: #fff;
+        }
+
+        .lang-btn:hover { transform: none; box-shadow: none; }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 32px;
+        }
+
+        .tab-btn {
+            padding: 10px 24px;
+            font-size: 0.95rem;
+            border-radius: 10px;
+            border: 2px solid #3a3a5c;
+            background: transparent;
+            color: #94a1b2;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            border-color: #7f5af0;
+            color: #fff;
+            background: rgba(127, 90, 240, 0.15);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Search input */
+        .search-wrap {
+            position: relative;
+            width: 400px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 1rem;
+            border-radius: 10px;
+            border: 2px solid #3a3a5c;
+            background: #1a1a2e;
+            color: #fff;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus { border-color: #7f5af0; }
+        .search-input::placeholder { color: #555; }
+
+        .dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #1a1a2e;
+            border: 2px solid #3a3a5c;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            max-height: 260px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+
+        .dropdown.open { display: block; }
+
+        .dropdown-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            transition: background 0.15s;
+        }
+
+        .dropdown-item:hover { background: rgba(127, 90, 240, 0.2); }
+
+        .dropdown-item .pos-tag {
+            color: #2cb67d;
+            font-size: 0.85rem;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 36px;
+            align-items: flex-start;
+        }
+
+        button {
+            padding: 12px 28px;
+            font-size: 1rem;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #7f5af0, #6c47d9);
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.15s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(127, 90, 240, 0.4);
+        }
+
+        button:active { transform: translateY(0); }
+
+        button.secondary {
+            background: linear-gradient(135deg, #2cb67d, #1a9562);
+        }
+
+        button.secondary:hover {
+            box-shadow: 0 6px 20px rgba(44, 182, 125, 0.4);
+        }
+
+        /* Result card */
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            display: none;
+            backdrop-filter: blur(10px);
+        }
+
+        .result-card.visible { display: block; }
+
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .player-name { font-size: 1.6rem; font-weight: 700; }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .badge-position {
+            background: rgba(44, 182, 125, 0.2);
+            color: #2cb67d;
+            border: 1px solid rgba(44, 182, 125, 0.3);
+        }
+
+        .badge-rating {
+            background: rgba(127, 90, 240, 0.2);
+            color: #b8a0ff;
+            border: 1px solid rgba(127, 90, 240, 0.3);
+            font-size: 1.1rem;
+        }
+
+        .chart-wrapper { max-width: 500px; margin: 0 auto; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+        }
+
+        .stat-label { color: #94a1b2; }
+        .stat-value { font-weight: 600; color: #e0e0e0; }
+
+        .loading { text-align: center; color: #94a1b2; padding: 20px; display: none; }
+        .loading.visible { display: block; }
+
+        /* Compare */
+        .selected-players {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+            justify-content: center;
+            min-height: 40px;
+        }
+
+        .player-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: rgba(127, 90, 240, 0.2);
+            border: 1px solid rgba(127, 90, 240, 0.3);
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .player-chip .remove {
+            cursor: pointer;
+            color: #ef476f;
+            font-weight: bold;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        .compare-results {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .compare-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(10px);
+        }
+
+        .compare-card .player-header { margin-bottom: 16px; }
+        .compare-card canvas { max-width: 100%; }
+
+        .empty-state {
+            text-align: center;
+            color: #555;
+            padding: 40px;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="lang-switch">
+        <button class="lang-btn active" onclick="setLang('ru')">RU</button>
+        <button class="lang-btn" onclick="setLang('en')">EN</button>
+    </div>
+
+    <div class="container">
+        <h1>FIFA Player Analyzer</h1>
+        <p class="subtitle" id="subtitle"></p>
+
+        <div class="tabs">
+            <button class="tab-btn active" id="tabAnalyze" onclick="switchTab('analyze')"></button>
+            <button class="tab-btn" id="tabCompare" onclick="switchTab('compare')"></button>
+        </div>
+
+        <!-- Analyze Tab -->
+        <div class="tab-content active" id="tab-analyze">
+            <div class="controls">
+                <div class="search-wrap">
+                    <input class="search-input" id="searchInput" type="text" autocomplete="off">
+                    <div class="dropdown" id="searchDropdown"></div>
+                </div>
+                <button id="btnAnalyze" onclick="analyzeSelected()"></button>
+            </div>
+
+            <div class="loading" id="loading"></div>
+
+            <div class="result-card" id="resultCard">
+                <div class="player-header">
+                    <span class="player-name" id="playerName"></span>
+                    <div>
+                        <span class="badge badge-position" id="playerPos"></span>
+                        <span class="badge badge-rating" id="playerRating"></span>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="radarChart"></canvas>
+                </div>
+                <div class="stats-grid" id="statsGrid"></div>
+            </div>
+        </div>
+
+        <!-- Compare Tab -->
+        <div class="tab-content" id="tab-compare">
+            <div class="controls">
+                <div class="search-wrap">
+                    <input class="search-input" id="compareSearchInput" type="text" autocomplete="off">
+                    <div class="dropdown" id="compareSearchDropdown"></div>
+                </div>
+                <button class="secondary" id="btnCompare" onclick="runCompare()"></button>
+            </div>
+
+            <div class="selected-players" id="selectedPlayers"></div>
+
+            <div class="loading" id="compareLoading"></div>
+
+            <div class="compare-results" id="compareResults"></div>
+        </div>
+    </div>
+
+    <script>
+        // ---- i18n ----
+        const i18n = {
+            ru: {
+                subtitle: 'Анализ и предсказание рейтинга игроков с помощью ML-моделей',
+                tabAnalyze: 'Анализ игрока',
+                tabCompare: 'Сравнение игроков',
+                searchPlaceholder: 'Введите имя игрока...',
+                comparePlaceholder: 'Добавьте игроков для сравнения...',
+                btnAnalyze: 'Проанализировать',
+                btnCompare: 'Сравнить',
+                loading: 'Загрузка...',
+                notFound: 'Ничего не найдено',
+                emptyCompare: 'Выберите 2 или более игроков для сравнения',
+                alertSelectPlayer: 'Сначала выберите игрока из списка',
+                alertMinPlayers: 'Выберите минимум 2 игроков',
+                alertError: 'Ошибка',
+            },
+            en: {
+                subtitle: 'Player rating analysis and prediction using ML models',
+                tabAnalyze: 'Player Analysis',
+                tabCompare: 'Compare Players',
+                searchPlaceholder: 'Enter player name...',
+                comparePlaceholder: 'Add players to compare...',
+                btnAnalyze: 'Analyze',
+                btnCompare: 'Compare',
+                loading: 'Loading...',
+                notFound: 'Nothing found',
+                emptyCompare: 'Select 2 or more players to compare',
+                alertSelectPlayer: 'Please select a player first',
+                alertMinPlayers: 'Select at least 2 players',
+                alertError: 'Error',
+            },
+        };
+
+        let currentLang = localStorage.getItem('lang') || 'ru';
+
+        function t(key) {
+            return i18n[currentLang][key] || i18n['ru'][key] || key;
+        }
+
+        function setLang(lang) {
+            currentLang = lang;
+            localStorage.setItem('lang', lang);
+            document.querySelectorAll('.lang-btn').forEach(b => {
+                b.classList.toggle('active', b.textContent.trim() === lang.toUpperCase());
+            });
+            applyTranslations();
+        }
+
+        function applyTranslations() {
+            document.getElementById('subtitle').textContent = t('subtitle');
+            document.getElementById('tabAnalyze').textContent = t('tabAnalyze');
+            document.getElementById('tabCompare').textContent = t('tabCompare');
+            document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+            document.getElementById('compareSearchInput').placeholder = t('comparePlaceholder');
+            document.getElementById('btnAnalyze').textContent = t('btnAnalyze');
+            document.getElementById('btnCompare').textContent = t('btnCompare');
+            document.getElementById('loading').textContent = t('loading');
+            document.getElementById('compareLoading').textContent = t('loading');
+            renderChips();
+        }
+
+        // ---- Common ----
+        const ratingLabels = { Top: 'A', Medium: 'B', Bad: 'C' };
+        const GROUP_COLORS = {
+            gk:    { bg: 'rgba(255, 193, 7, 0.2)',   border: '#ffc107' },
+            def:   { bg: 'rgba(44, 182, 125, 0.2)',   border: '#2cb67d' },
+            mid:   { bg: 'rgba(127, 90, 240, 0.2)',   border: '#7f5af0' },
+            'for': { bg: 'rgba(239, 71, 111, 0.2)',   border: '#ef476f' },
+        };
+        const COMPARE_COLORS = [
+            { bg: 'rgba(127, 90, 240, 0.2)',  border: '#7f5af0' },
+            { bg: 'rgba(239, 71, 111, 0.2)',  border: '#ef476f' },
+            { bg: 'rgba(44, 182, 125, 0.2)',  border: '#2cb67d' },
+            { bg: 'rgba(255, 193, 7, 0.2)',   border: '#ffc107' },
+            { bg: 'rgba(6, 182, 212, 0.2)',   border: '#06b6d4' },
+        ];
+
+        let selectedIndex = null;
+        let chart = null;
+        let compareChart = null;
+        let comparePlayers = [];
+        let searchTimer = null;
+
+        // ---- Tabs ----
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach((b, i) => {
+                b.classList.toggle('active', (tab === 'analyze' ? i === 0 : i === 1));
+            });
+            document.getElementById('tab-analyze').classList.toggle('active', tab === 'analyze');
+            document.getElementById('tab-compare').classList.toggle('active', tab === 'compare');
+        }
+
+        // ---- Search ----
+        function setupSearch(inputId, dropdownId, onSelect) {
+            const input = document.getElementById(inputId);
+            const dropdown = document.getElementById(dropdownId);
+
+            input.addEventListener('input', () => {
+                clearTimeout(searchTimer);
+                const q = input.value.trim();
+                if (q.length < 1) { dropdown.classList.remove('open'); return; }
+                searchTimer = setTimeout(async () => {
+                    const res = await fetch('/search?q=' + encodeURIComponent(q));
+                    const players = await res.json();
+                    if (players.length === 0) {
+                        dropdown.innerHTML = `<div class="dropdown-item" style="color:#555">${t('notFound')}</div>`;
+                    } else {
+                        dropdown.innerHTML = players.map(p =>
+                            `<div class="dropdown-item" data-index="${p.index}">
+                                <span>${p.name}</span>
+                                <span class="pos-tag">${p.position}</span>
+                            </div>`
+                        ).join('');
+                        dropdown.querySelectorAll('.dropdown-item[data-index]').forEach(el => {
+                            el.addEventListener('mousedown', (e) => {
+                                e.preventDefault();
+                                onSelect({
+                                    index: parseInt(el.dataset.index),
+                                    name: el.querySelector('span').textContent,
+                                    position: el.querySelector('.pos-tag').textContent,
+                                });
+                                dropdown.classList.remove('open');
+                            });
+                        });
+                    }
+                    dropdown.classList.add('open');
+                }, 200);
+            });
+
+            input.addEventListener('focus', () => {
+                if (dropdown.children.length > 0 && input.value.trim().length > 0)
+                    dropdown.classList.add('open');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!input.contains(e.target) && !dropdown.contains(e.target))
+                    dropdown.classList.remove('open');
+            });
+        }
+
+        // ---- Analyze ----
+        setupSearch('searchInput', 'searchDropdown', (player) => {
+            selectedIndex = player.index;
+            document.getElementById('searchInput').value = player.name + ' (' + player.position + ')';
+        });
+
+        async function analyzeSelected() {
+            if (selectedIndex === null) { alert(t('alertSelectPlayer')); return; }
+
+            const loading = document.getElementById('loading');
+            const card = document.getElementById('resultCard');
+            loading.classList.add('visible');
+            card.classList.remove('visible');
+
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ index: selectedIndex }),
+                });
+                const data = await res.json();
+
+                document.getElementById('playerName').textContent = data.name;
+                document.getElementById('playerPos').textContent = data.position;
+                document.getElementById('playerRating').textContent =
+                    ratingLabels[data.prediction] || data.prediction;
+
+                const colors = GROUP_COLORS[data.group] || GROUP_COLORS.mid;
+                if (chart) chart.destroy();
+
+                chart = new Chart(document.getElementById('radarChart'), {
+                    type: 'radar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: data.name,
+                            data: data.stats,
+                            backgroundColor: colors.bg,
+                            borderColor: colors.border,
+                            borderWidth: 2,
+                            pointBackgroundColor: colors.border,
+                            pointRadius: 4,
+                        }],
+                    },
+                    options: {
+                        scales: {
+                            r: {
+                                beginAtZero: true, max: 100,
+                                ticks: { color: '#94a1b2', backdropColor: 'transparent' },
+                                grid: { color: 'rgba(255,255,255,0.08)' },
+                                pointLabels: { color: '#e0e0e0', font: { size: 13 } },
+                                angleLines: { color: 'rgba(255,255,255,0.08)' },
+                            },
+                        },
+                        plugins: { legend: { display: false } },
+                    },
+                });
+
+                const grid = document.getElementById('statsGrid');
+                grid.innerHTML = data.labels.map((label, i) =>
+                    `<div class="stat-item">
+                        <span class="stat-label">${label}</span>
+                        <span class="stat-value">${data.stats[i]}</span>
+                    </div>`
+                ).join('');
+
+                card.classList.add('visible');
+            } catch (e) {
+                alert(t('alertError') + ': ' + e.message);
+            } finally {
+                loading.classList.remove('visible');
+            }
+        }
+
+        // ---- Compare ----
+        setupSearch('compareSearchInput', 'compareSearchDropdown', (player) => {
+            if (comparePlayers.find(p => p.index === player.index)) return;
+            comparePlayers.push(player);
+            document.getElementById('compareSearchInput').value = '';
+            renderChips();
+        });
+
+        function renderChips() {
+            const container = document.getElementById('selectedPlayers');
+            if (comparePlayers.length === 0) {
+                container.innerHTML = `<div class="empty-state">${t('emptyCompare')}</div>`;
+                return;
+            }
+            container.innerHTML = comparePlayers.map((p, i) =>
+                `<div class="player-chip">
+                    ${p.name} (${p.position})
+                    <span class="remove" onclick="removePlayer(${i})">&times;</span>
+                </div>`
+            ).join('');
+        }
+
+        function removePlayer(i) {
+            comparePlayers.splice(i, 1);
+            renderChips();
+        }
+
+        async function runCompare() {
+            if (comparePlayers.length < 2) {
+                alert(t('alertMinPlayers'));
+                return;
+            }
+
+            const loading = document.getElementById('compareLoading');
+            const resultsDiv = document.getElementById('compareResults');
+            loading.classList.add('visible');
+            resultsDiv.innerHTML = '';
+
+            try {
+                const res = await fetch('/compare', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ indices: comparePlayers.map(p => p.index) }),
+                });
+                const results = await res.json();
+
+                const allLabelsSet = new Set();
+                results.forEach(r => r.labels.forEach(l => allLabelsSet.add(l)));
+                const allLabels = Array.from(allLabelsSet);
+
+                const datasets = results.map((r, i) => {
+                    const color = COMPARE_COLORS[i % COMPARE_COLORS.length];
+                    const statsMap = {};
+                    r.labels.forEach((l, j) => statsMap[l] = r.stats[j]);
+                    return {
+                        label: r.name + ' (' + (ratingLabels[r.prediction] || r.prediction) + ')',
+                        data: allLabels.map(l => statsMap[l] !== undefined ? statsMap[l] : 0),
+                        backgroundColor: color.bg,
+                        borderColor: color.border,
+                        borderWidth: 2,
+                        pointBackgroundColor: color.border,
+                        pointRadius: 4,
+                    };
+                });
+
+                resultsDiv.innerHTML = `
+                    <div class="compare-card" style="grid-column: 1 / -1;">
+                        <div style="max-width:600px; margin:0 auto;">
+                            <canvas id="compareRadarChart"></canvas>
+                        </div>
+                    </div>
+                `;
+
+                results.forEach((r, i) => {
+                    const color = COMPARE_COLORS[i % COMPARE_COLORS.length];
+                    const statsHtml = r.labels.map((l, j) =>
+                        `<div class="stat-item">
+                            <span class="stat-label">${l}</span>
+                            <span class="stat-value">${r.stats[j]}</span>
+                        </div>`
+                    ).join('');
+
+                    resultsDiv.innerHTML += `
+                        <div class="compare-card" style="border-color: ${color.border}33;">
+                            <div class="player-header">
+                                <span class="player-name" style="font-size:1.2rem;">${r.name}</span>
+                                <div>
+                                    <span class="badge badge-position">${r.position}</span>
+                                    <span class="badge badge-rating">${ratingLabels[r.prediction] || r.prediction}</span>
+                                </div>
+                            </div>
+                            <div class="stats-grid">${statsHtml}</div>
+                        </div>
+                    `;
+                });
+
+                if (compareChart) compareChart.destroy();
+                compareChart = new Chart(document.getElementById('compareRadarChart'), {
+                    type: 'radar',
+                    data: { labels: allLabels, datasets },
+                    options: {
+                        scales: {
+                            r: {
+                                beginAtZero: true, max: 100,
+                                ticks: { color: '#94a1b2', backdropColor: 'transparent' },
+                                grid: { color: 'rgba(255,255,255,0.08)' },
+                                pointLabels: { color: '#e0e0e0', font: { size: 12 } },
+                                angleLines: { color: 'rgba(255,255,255,0.08)' },
+                            },
+                        },
+                        plugins: {
+                            legend: {
+                                display: true,
+                                labels: { color: '#e0e0e0', font: { size: 13 } },
+                            },
+                        },
+                    },
+                });
+            } catch (e) {
+                alert(t('alertError') + ': ' + e.message);
+            } finally {
+                loading.classList.remove('visible');
+            }
+        }
+
+        // ---- Init ----
+        setLang(currentLang);
+    </script>
+</body>
+</html>
